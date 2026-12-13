@@ -1,9 +1,14 @@
 """Fault injection: generate synthetic latency series with labelled faults.
 
+Normal traffic is made realistic on purpose, so the test is not too easy:
+  - Gaussian noise around the baseline
+  - a slow daily-style drift of the baseline (sine wave, +/-3 ms)
+  - benign jitter: ~2% of normal points get a random extra delay (NOT faults)
+
 Fault types
-  spike     1-3 points at 4-10x the baseline (e.g. a single slow reply)
-  outage    20-60 points of very high latency (+150-400 ms), a sustained incident
-  brownout  30-80 points moderately raised (+5-8 standard deviations), a slow degradation
+  spike     1-3 points at 3-10x the baseline (e.g. a single slow reply)
+  outage    20-150 points of very high latency (+100-400 ms), a sustained incident
+  brownout  30-120 points only slightly raised (+2-5 standard deviations), hard to see
 
 Each point gets a label: 1 if it is inside a fault, else 0.
 
@@ -11,13 +16,19 @@ Usage:  python3 simulate.py --seed 7 --out results/sim_seed7.csv
 """
 import argparse
 import csv
+import math
 import os
 import random
 
 
 def generate(n=2000, seed=0, base=25.0, noise=2.0, n_faults=8, warmup=150):
     rng = random.Random(seed)
-    values = [max(1.0, base + rng.gauss(0, noise)) for _ in range(n)]
+    values = []
+    for i in range(n):
+        v = base + 3.0 * math.sin(2 * math.pi * i / 1000) + rng.gauss(0, noise)
+        if rng.random() < 0.02:
+            v += rng.expovariate(1 / (3 * noise))   # benign jitter, not a fault
+        values.append(max(1.0, v))
     labels = [0] * n
     kinds = []
 
@@ -29,18 +40,18 @@ def generate(n=2000, seed=0, base=25.0, noise=2.0, n_faults=8, warmup=150):
         if kind == "spike":
             length = rng.randint(1, 3)
         elif kind == "outage":
-            length = rng.randint(20, 60)
+            length = rng.randint(20, 150)
         else:
-            length = rng.randint(30, 80)
+            length = rng.randint(30, 120)
         if pos + length >= n:
             break
         for i in range(pos, pos + length):
             if kind == "spike":
-                values[i] = base * rng.uniform(4, 10)
+                values[i] = base * rng.uniform(3, 10)
             elif kind == "outage":
-                values[i] = base + rng.uniform(150, 400)
+                values[i] = values[i] + rng.uniform(100, 400)
             else:
-                values[i] = base + noise * rng.uniform(5, 8)
+                values[i] = values[i] + noise * rng.uniform(2, 5)
             labels[i] = 1
         kinds.append((kind, pos, length))
         pos += length

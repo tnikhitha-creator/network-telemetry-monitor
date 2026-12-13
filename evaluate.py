@@ -14,9 +14,10 @@ from detector import EWMA, RollingZScore
 from simulate import generate
 
 DETECTORS = {
-    "z-score": lambda: RollingZScore(window=60, threshold=3.0),
+    "z-score (before fix)": lambda: RollingZScore(window=60, threshold=3.0, freeze_on_anomaly=False),
+    "z-score (fixed)": lambda: RollingZScore(window=60, threshold=3.0, max_frozen=120),
     "EWMA (before fix)": lambda: EWMA(alpha=0.1, threshold=3.0, freeze_on_anomaly=False),
-    "EWMA (fixed)": lambda: EWMA(alpha=0.1, threshold=3.0, freeze_on_anomaly=True),
+    "EWMA (fixed)": lambda: EWMA(alpha=0.1, threshold=3.0, max_frozen=30),
 }
 
 
@@ -31,8 +32,12 @@ def score(flags, labels):
 
 
 def evaluate(detectors, runs=20, n=2000):
+    return evaluate_seeds(detectors, range(runs), n)
+
+
+def evaluate_seeds(detectors, seeds, n=2000):
     totals = {name: [0, 0, 0] for name in detectors}
-    for seed in range(runs):
+    for seed in seeds:
         values, labels, _ = generate(n=n, seed=seed)
         for name, make in detectors.items():
             d = make()
@@ -59,9 +64,9 @@ if __name__ == "__main__":
 
     results = evaluate(DETECTORS, runs=a.runs, n=a.n)
     print(f"\n{a.runs} simulated series x {a.n} points each\n")
-    print(f"{'Detector':<20}{'Precision':>10}{'Recall':>10}{'F1':>8}")
+    print(f"{'Detector':<24}{'Precision':>10}{'Recall':>10}{'F1':>8}")
     for r in results:
-        print(f"{r['detector']:<20}{r['precision']:>10.3f}{r['recall']:>10.3f}{r['f1']:>8.3f}")
+        print(f"{r['detector']:<24}{r['precision']:>10.3f}{r['recall']:>10.3f}{r['f1']:>8.3f}")
 
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     with open(a.out, "w", newline="") as f:
