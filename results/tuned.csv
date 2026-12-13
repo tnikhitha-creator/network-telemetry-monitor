@@ -2,5 +2,5 @@ detector,precision,recall,f1,tp,fp,fn
 z-score (original),0.664,0.068,0.123,582,295,8038
 z-score (tuned),0.852,0.765,0.806,6590,1146,2030
 EWMA (original),0.428,0.031,0.058,266,355,8354
-"EWMA (fixed, untuned)",0.716,0.433,0.539,3731,1481,4889
-EWMA (tuned),0.851,0.579,0.69,4995,873,3625
+"EWMA (fixed, untuned)",0.716,0.433,0.539,3731,1483,4889
+EWMA (tuned),0.885,0.577,0.699,4975,648,3645

@@ -88,7 +88,10 @@ class EWMA:
         self.alpha = alpha
         self.freeze_on_anomaly = freeze_on_anomaly
         self.threshold = threshold
-        self.warmup = warmup
+        # a small alpha needs a longer warm-up, or the variance starts too small
+        # and every early point looks anomalous
+        self.warmup = max(warmup, round(2 / alpha))
+        self.warm_values = []
         self.max_frozen = max_frozen
         self.mean = None
         self.var = 0.0
@@ -108,7 +111,13 @@ class EWMA:
             return True, math.inf
         self.n += 1
         if self.n <= self.warmup:
-            self._learn(x)
+            # warm-up: plain mean/variance of the first points, then switch to EWMA
+            self.warm_values.append(x)
+            if self.n == self.warmup:
+                k = len(self.warm_values)
+                self.mean = sum(self.warm_values) / k
+                self.var = sum((v - self.mean) ** 2 for v in self.warm_values) / k
+                self.warm_values = []
             return False, 0.0
         std = max(math.sqrt(self.var), 1e-9)
         z = (x - self.mean) / std
