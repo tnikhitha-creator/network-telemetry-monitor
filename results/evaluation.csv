@@ -1,0 +1,4 @@
+detector,precision,recall,f1,tp,fp,fn
+z-score,0.76,0.153,0.255,747,236,4137
+EWMA (before fix),0.455,0.048,0.087,236,283,4648
+EWMA (fixed),0.592,0.812,0.685,3965,2733,919

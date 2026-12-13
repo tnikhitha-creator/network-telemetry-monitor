@@ -39,8 +39,10 @@ class EWMA:
     shift (e.g. new network path) and re-baseline on the new level.
     """
 
-    def __init__(self, alpha=0.1, threshold=3.0, warmup=20, max_frozen=30):
+    def __init__(self, alpha=0.1, threshold=3.0, warmup=20, max_frozen=30,
+                 freeze_on_anomaly=True):
         self.alpha = alpha
+        self.freeze_on_anomaly = freeze_on_anomaly
         self.threshold = threshold
         self.warmup = warmup
         self.max_frozen = max_frozen
@@ -67,7 +69,10 @@ class EWMA:
         std = max(math.sqrt(self.var), 1e-9)
         z = (x - self.mean) / std
         anomaly = abs(z) > self.threshold
-        if anomaly:
+        if not self.freeze_on_anomaly:
+            # original (buggy) behaviour: always learn, even from anomalies
+            self._learn(x)
+        elif anomaly:
             self.frozen += 1
             if self.frozen >= self.max_frozen:
                 self.mean, self.var, self.frozen = x, self.var, 0

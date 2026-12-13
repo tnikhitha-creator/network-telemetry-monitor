@@ -15,6 +15,15 @@ streamlit run dashboard.py
 ```
 Opens at http://localhost:8501 while `run.py` keeps collecting.
 
+## Fault injection and evaluation
+`simulate.py` generates synthetic latency series with labelled faults (short spikes, sustained outages, slow brownouts).
+`evaluate.py` runs every detector on the same series and reports precision, recall and F1.
+```
+python3 simulate.py --seed 7 --out results/sim_seed7.csv   # look at one series
+python3 evaluate.py                                        # score all detectors
+```
+Results are saved to `results/evaluation.csv`.
+
 ## Test
 ```
 python3 -m pytest
