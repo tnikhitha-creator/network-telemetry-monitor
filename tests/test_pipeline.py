@@ -51,3 +51,11 @@ def test_publish_keys_by_host():
     publish(fp, probe(1, 20.0, host="google.com"))
     assert fp.sent[0][0] == TOPIC == "telemetry"
     assert fp.sent[0][1] == "google.com"
+
+
+def test_redelivered_probe_is_not_stored_twice(tmp_path):
+    db = connect(str(tmp_path / "t.db"))
+    r = probe(1, 20.0)
+    assert save_with_alerts(db, r, []) is True
+    assert save_with_alerts(db, r, []) is False   # Kafka redelivery after a restart
+    assert db.execute("SELECT count(*) FROM probes").fetchone()[0] == 1

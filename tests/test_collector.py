@@ -24,3 +24,16 @@ def test_save_and_read(tmp_path):
     save(db, {"ts": 1.0, "host": "h", "latency_ms": 5.0, "loss_pct": 0.0,
               "tcp_ms": 7.0, "dns_ms": 2.0})
     assert db.execute("SELECT host, latency_ms FROM probes").fetchall() == [("h", 5.0)]
+
+
+from collector import ping_command, slept
+
+
+def test_ping_has_deadline_on_mac_and_linux():
+    assert ping_command("h", platform="darwin")[3] == "-t"   # macOS: -t is a timeout
+    assert ping_command("h", platform="linux")[3] == "-w"    # Linux: -t would be TTL
+
+
+def test_sleep_detection():
+    assert not slept(wall_elapsed=4.0, mono_elapsed=3.9)
+    assert slept(wall_elapsed=240.0, mono_elapsed=4.0)       # laptop slept mid-probe

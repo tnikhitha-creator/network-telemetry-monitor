@@ -21,10 +21,14 @@ class RollingZScore:
     """
 
     def __init__(self, window=120, threshold=2.5, min_points=20,
-                 freeze_on_anomaly=True, max_frozen=240):
+                 freeze_on_anomaly=True, max_frozen=240, min_abs=0.0, min_rel=0.0):
         self.window = window
         self.threshold = threshold
         self.min_points = min_points
+        # minimum-size rule: a change must also be big in real units
+        # (at least min_abs, and at least min_rel x the baseline) to count
+        self.min_abs = min_abs
+        self.min_rel = min_rel
         self.freeze_on_anomaly = freeze_on_anomaly
         self.max_frozen = max_frozen
         self.values = deque()
@@ -59,7 +63,8 @@ class RollingZScore:
         var = max(self.total_sq / n - mean * mean, 0.0)
         std = max(math.sqrt(var), 1e-9)
         z = (x - mean) / std
-        anomaly = abs(z) > self.threshold
+        floor = max(self.min_abs, self.min_rel * abs(mean))
+        anomaly = abs(z) > self.threshold and abs(x - mean) >= floor
         if not self.freeze_on_anomaly or not anomaly:
             self.frozen = 0
             self.recent_anomalies = []
@@ -84,10 +89,12 @@ class EWMA:
     """
 
     def __init__(self, alpha=0.02, threshold=2.5, warmup=20, max_frozen=240,
-                 freeze_on_anomaly=True):
+                 freeze_on_anomaly=True, min_abs=0.0, min_rel=0.0):
         self.alpha = alpha
         self.freeze_on_anomaly = freeze_on_anomaly
         self.threshold = threshold
+        self.min_abs = min_abs
+        self.min_rel = min_rel
         # a small alpha needs a longer warm-up, or the variance starts too small
         # and every early point looks anomalous
         self.warmup = max(warmup, round(2 / alpha))
@@ -121,7 +128,8 @@ class EWMA:
             return False, 0.0
         std = max(math.sqrt(self.var), 1e-9)
         z = (x - self.mean) / std
-        anomaly = abs(z) > self.threshold
+        floor = max(self.min_abs, self.min_rel * abs(self.mean))
+        anomaly = abs(z) > self.threshold and abs(x - self.mean) >= floor
         if not self.freeze_on_anomaly:
             # original (buggy) behaviour: always learn, even from anomalies
             self._learn(x)

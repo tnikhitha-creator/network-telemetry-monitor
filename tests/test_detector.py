@@ -53,3 +53,15 @@ def test_ewma_rebaselines_after_level_shift():
 def test_failed_probe_is_anomaly():
     assert RollingZScore().update(None)[0]
     assert EWMA().update(None)[0]
+
+
+def test_min_abs_floor_ignores_tiny_changes():
+    # very steady metric (like DNS): a 3 ms wobble has a huge z-score but is meaningless
+    steady = [2.0 + (i % 3) * 0.01 for i in range(100)]
+    plain, floored = RollingZScore(), RollingZScore(min_abs=20.0)
+    for x in steady:
+        plain.update(x)
+        floored.update(x)
+    assert plain.update(5.0)[0]
+    assert not floored.update(5.0)[0]
+    assert floored.update(200.0)[0]

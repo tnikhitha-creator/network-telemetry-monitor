@@ -14,18 +14,20 @@ INTERVAL = 30
 
 
 def run_local():
+    from notify import handle_events
     from pipeline import Processor
     from storage import connect, save_with_alerts
     db, proc = connect(), Processor()
     while True:
         for host in HOSTS:
             r = probe(host)
+            if not r.pop("valid", True):
+                print(f"{host:<16} skipped: the machine slept during this probe", flush=True)
+                continue
             alerts, score, state = proc.process(r)
             save_with_alerts(db, r, alerts)
             print(f"{host:<16} latency={r['latency_ms']} loss={r['loss_pct']}% health={score} ({state})", flush=True)
-            for a in alerts:
-                print(f"  ALERT {a['host']} {a['metric']}={a['value']} "
-                      f"zscore={a['zscore']} ewma={a['ewma']}", flush=True)
+            handle_events(db, proc.events)
         time.sleep(INTERVAL)
 
 
@@ -36,6 +38,9 @@ def run_kafka():
     while True:
         for host in HOSTS:
             r = probe(host)
+            if not r.pop("valid", True):
+                print(f"{host:<16} skipped: the machine slept during this probe", flush=True)
+                continue
             publish(producer, r)
             print(f"sent {host} latency={r['latency_ms']}", flush=True)
         producer.flush()
