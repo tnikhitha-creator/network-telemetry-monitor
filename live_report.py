@@ -29,11 +29,15 @@ def main(path):
     db = sqlite3.connect(path)
     rows = db.execute("SELECT ts, host, latency_ms, loss_pct, tcp_ms, dns_ms FROM probes "
                       "ORDER BY ts").fetchall()
-    seen, uniq = set(), []
+    # Drop a probe if the same host was already probed < 5 s earlier: exact
+    # Kafka redeliveries, or a second collector that was running in parallel.
+    last, uniq, exact = {}, [], 0
     for r in rows:
-        if (r[1], r[0]) not in seen:
-            seen.add((r[1], r[0]))
-            uniq.append(r)
+        if r[1] in last and r[0] - last[r[1]] < 5:
+            exact += r[0] == last[r[1]]
+            continue
+        last[r[1]] = r[0]
+        uniq.append(r)
     artifacts = [r for r in uniq if r[2] is not None and r[2] > SLEEP_ARTIFACT_MS]
     clean = [r for r in uniq if not (r[2] is not None and r[2] > SLEEP_ARTIFACT_MS)]
 
@@ -49,7 +53,8 @@ def main(path):
     print(f"hosts: {', '.join(hosts)}")
     print(f"span: {span_h:.1f} h   collected: "
           + ", ".join(f"{h} {covered[h] / 3600:.1f} h" for h in hosts))
-    print(f"probes: {len(rows)} stored, {len(rows) - len(uniq)} duplicates, "
+    print(f"probes: {len(rows)} stored, {len(rows) - len(uniq)} duplicates "
+          f"({exact} exact redeliveries, the rest from a second collector), "
           f"{len(artifacts)} sleep artifacts (latency > {SLEEP_ARTIFACT_MS // 1000} s)\n")
 
     print(f"{'host':<16}{'metric':<12}{'p50':>8}{'p95':>8}{'p99':>8}")

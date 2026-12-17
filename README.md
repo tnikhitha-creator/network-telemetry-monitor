@@ -87,17 +87,17 @@ Snapshot of `telemetry.db` on 2026-12-17 (`python3 live_report.py`):
 
 - **Hosts:** google.com, cloudflare.com, github.com, probed about every 30-40 s.
 - **Coverage:** the probes span 111.8 hours (Dec 12 19:37 to Dec 17 11:19 CST). Only **40.4 hours per host** were actually collected, because the laptop slept for long stretches.
-- **Probes:** 17,661 stored. 6 were exact duplicates from Kafka redelivery, and 34 were sleep artifacts (latency above 10 s). Both are now prevented, as described above.
+- **Probes:** 17,661 rows stored, but only 10,364 unique probes. A local `run.py` and the Kafka pipeline were running at the same time, so 7,291 rows came from a second collector, and 6 were exact Kafka redeliveries. Another 24 were sleep artifacts (latency above 10 s). Duplicates and sleep artifacts are both now prevented, as described above, and the numbers below exclude them.
 
 Typical values, excluding sleep artifacts:
 
 | Host | Latency p50 / p95 (ms) | TCP connect p50 / p95 (ms) | DNS p50 / p95 (ms) |
 |---|---|---|---|
-| google.com | 9.7 / 13.8 | 13.7 / 17.9 | 5.4 / 7.2 |
-| cloudflare.com | 8.8 / 14.8 | 12.0 / 15.4 | 3.3 / 4.8 |
-| github.com | 46.6 / 59.4 | 46.9 / 93.7 | 3.0 / 4.8 |
+| google.com | 10.0 / 22.6 | 13.8 / 18.4 | 5.4 / 7.2 |
+| cloudflare.com | 8.9 / 20.6 | 12.1 / 15.6 | 3.3 / 4.8 |
+| github.com | 46.7 / 65.9 | 47.0 / 94.7 | 3.0 / 4.8 |
 
-**Alert volume.** Replaying the real probes through the current pipeline (tuned detectors, minimum-size rule, incident grouping) produced 1,168 flagged probe-metrics, about 28.9 per collected hour. These were grouped into **292 incidents**, about 7.2 per hour and **4.0x fewer notifications**. Another 303 one-probe blips were never notified.
+**Alert volume.** Replaying the real probes through the current pipeline (tuned detectors, minimum-size rule, incident grouping) produced 803 flagged probe-metrics, about 19.9 per collected hour. These were grouped into **155 incidents**, about 3.8 per hour and **5.2x fewer notifications**. Another 312 one-probe blips were never notified.
 
 **A real incident: Dec 16, 00:38-00:47 CST.** All three hosts degraded at the same moment:
 - Ping latency jumped from a normal 9-47 ms to 1.1-3.6 s.
@@ -111,12 +111,12 @@ Three unrelated destinations failing together points to a problem on the local s
 **Limitations.** This is one laptop on one home network, and about 36% coverage of the wall-clock span. There are no ground-truth labels for the real data, so precision and recall are measured only on the simulated faults (table above).
 
 ### Go vs Python, per-point detector cost
-Measured on _(machine)_ with `go test -bench . ./detector` and `python3 bench.py`:
+Measured on a MacBook Air (Apple M3, arm64) with `go test -bench . -benchmem ./detector` and `python3 bench.py` (CPython, best of 5 runs x 200,000 points):
 
 | Detector | Python (ns/point) | Go (ns/point) | Speed-up |
 |---|---|---|---|
-| Rolling z-score | TBD | TBD | TBD |
-| EWMA | TBD | TBD | TBD |
+| Rolling z-score | 480 | 11.1 | ~43x |
+| EWMA | 397 | 6.45 (0 allocations) | ~62x |
 
 ## Test
 ```
